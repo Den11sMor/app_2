@@ -51,7 +51,7 @@ object Validaciones {
     // Valida que la contraseña tenga al menos 8 caracteres con letras y números.
     fun clave(valor: String): String? = when {
         valor.length < 8 -> "Usa al menos 8 caracteres"
-        valor.length > 128 -> "Usa hasta 128 caracteres"
+        valor.toByteArray(Charsets.UTF_8).size > 72 -> "Tu contraseña es demasiado larga; usa una más corta"
         valor.none { it.isLetter() } || valor.none { it.isDigit() } -> "Incluye letras y números"
         else -> null
     }

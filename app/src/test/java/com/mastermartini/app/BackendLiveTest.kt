@@ -21,7 +21,11 @@ class BackendLiveTest {
             "Prueba con backend real opcional",
             java.lang.Boolean.getBoolean("mastermartini.backendLive"),
         )
-        val base = "http://127.0.0.1:8080/"
+        val estadoServidor = java.io.File(System.getProperty("mastermartini.estadoLocal", "work/servidor.json"))
+        val puerto = if (estadoServidor.exists()) {
+            com.google.gson.JsonParser.parseString(estadoServidor.readText()).asJsonObject["PuertoBackend"].asInt
+        } else 8080
+        val base = "http://127.0.0.1:$puerto/"
         val publico =
             Retrofit.Builder()
                 .baseUrl(base)
@@ -37,6 +41,9 @@ class BackendLiveTest {
             )
         assertTrue(usuario.idUsuario > 0)
         assertTrue(token.isNotBlank())
+        // El registro público crea estudiantes. Solo la cuenta inicial privada ejecuta el CRUD completo.
+        val config = com.google.gson.JsonParser.parseString(java.io.File(System.getProperty("mastermartini.configLocal")).readText()).asJsonObject
+        assertNotNull(usuarios.ingresar(LoginRequest(config["adminCorreo"].asString, config["adminClave"].asString)))
         val cliente =
             OkHttpClient.Builder()
                 .callTimeout(30, TimeUnit.SECONDS)

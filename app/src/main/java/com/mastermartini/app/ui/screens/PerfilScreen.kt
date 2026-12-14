@@ -1,5 +1,8 @@
 package com.mastermartini.app.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.content.ActivityNotFoundException
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,6 +75,21 @@ fun PerfilScreen(
         }
     }
 
+    // Se comprueba el permiso cada vez; negarlo no impide usar el resto de la app.
+    fun abrirCamara() {
+        try {
+            val carpeta = File(context.cacheDir, "camara").apply { mkdirs() }
+            carpeta.listFiles()?.filter { it.name != pendiente }?.forEach { it.delete() }
+            val archivo = File.createTempFile("captura_", ".jpg", carpeta)
+            pendiente = archivo.name
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
+            camara.launch(uri)
+        } catch (_: Exception) { vm.errorFoto() }
+    }
+    val permisoCamara = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { autorizado ->
+        if (autorizado) abrirCamara() else vm.permisoCamaraDenegado()
+    }
+
     // Carga la foto guardada en segundo plano
     val imagen by produceState<ImageBitmap?>(null, estado.foto) {
         value = withContext(Dispatchers.IO) {
@@ -115,6 +133,7 @@ fun PerfilScreen(
             verticalArrangement = Arrangement.spacedBy(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            CuentaPanel()
             if (!estado.listo) {
                 CircularProgressIndicator()
             }
@@ -172,7 +191,7 @@ fun PerfilScreen(
                     color = Color(0xFF1D1B20)
                 )
                 Text(
-                    text = "Toma una foto o elige una imagen.",
+                    text = "La cámara pide autorización. Galería comparte solo la foto que elijas.",
                     fontSize = 14.sp,
                     color = Color(0xFF49454F)
                 )
@@ -186,14 +205,9 @@ fun PerfilScreen(
                 OutlinedButton(
                     enabled = estado.listo && !estado.cargando,
                     onClick = {
-                        try {
-                            val carpeta = File(context.cacheDir, "camara").apply { mkdirs() }
-                            carpeta.listFiles()?.filter { it.name != pendiente }?.forEach { it.delete() }
-                            val archivo = File.createTempFile("captura_", ".jpg", carpeta)
-                            pendiente = archivo.name
-                            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", archivo)
-                            camara.launch(uri)
-                        } catch (_: Exception) { vm.errorFoto() }
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            abrirCamara()
+                        } else permisoCamara.launch(Manifest.permission.CAMERA)
                     },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(24.dp)

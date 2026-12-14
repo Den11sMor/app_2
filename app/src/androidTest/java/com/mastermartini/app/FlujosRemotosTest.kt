@@ -37,16 +37,31 @@ class FlujosRemotosTest {
             InstrumentationRegistry.getArguments().getString("backendReal") == "true")
         app.red.guardar("http://127.0.0.1:8080/", true)
         app.usuarios.cerrarSesion()
-        assertNull(app.usuarios.registrar("Estudiante Prueba", "ui${System.nanoTime()}@test.cl", "912345678", "Martini2026"))
+        val correo = "ui${System.nanoTime()}@test.cl"
+        assertNull(app.usuarios.registrar("Estudiante Prueba", correo, "912345678", "Martini2026"))
+        // Solo el runner local suministra el JWT privado; no se guarda una contraseña en el test.
+        val admin = InstrumentationRegistry.getArguments().getString("tokenAdministrador")
+        require(!admin.isNullOrBlank()) { "El runner debe proporcionar tokenAdministrador para preparar las pruebas CRUD" }
+        val cliente = okhttp3.OkHttpClient.Builder().addInterceptor { cadena ->
+            cadena.proceed(cadena.request().newBuilder().header("Authorization", "Bearer $admin").build())
+        }.build()
+        val api = retrofit2.Retrofit.Builder().baseUrl(app.red.url).client(cliente)
+            .addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create()).build()
+            .create(com.mastermartini.app.data.remote.CuentaApi::class.java)
+        val cuentas = api.usuarios().body()!!
+        val id = cuentas.single { it.correo == correo }.idUsuario
+        check(api.rol(id, com.mastermartini.app.data.remote.CambioRol("ADMINISTRADOR")).isSuccessful)
+        check(app.usuarios.ingresar(correo, "Martini2026"))
         app.usuarios.guardarIntereses(setOf("Recetas"))
     }
 
     private fun visible(matcher: SemanticsMatcher): SemanticsNodeInteraction {
         val nodo = compose.onNode(matcher)
         if (!nodo.isDisplayed()) {
-            if (compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty())
-                compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
-            else nodo.performScrollTo()
+            // El carrusel horizontal no debe recibir el desplazamiento de una pantalla vertical.
+            if (compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()) nodo.performScrollTo()
+            else compose.onNode(hasScrollToNodeAction() and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToNode(matcher)
         }
         return compose.onNode(matcher)
     }
@@ -111,6 +126,7 @@ class FlujosRemotosTest {
                 if (tipo == "Video") campo("Enlace directo al video MP4 (HTTPS)", video)
                 pulsar("Guardar en servidor")
                 esperar("Guardado en el servidor")
+                compose.onNodeWithText("Guardado en el servidor").assertIsDisplayed()
                 id = runBlocking { repo.listar().single { it.titulo == original }.id }
                 assertEquals(original, runBlocking { repo.consultar(id!!) }.titulo)
                 captura("${tipo}_creado")
@@ -134,6 +150,7 @@ class FlujosRemotosTest {
                 campo("Título", editado)
                 pulsar("Guardar en servidor")
                 esperar("Guardado en el servidor")
+                compose.onNodeWithText("Guardado en el servidor").assertIsDisplayed()
                 assertEquals(editado, runBlocking { repo.consultar(id!!) }.titulo)
                 captura("${tipo}_editado")
                 pulsar("Eliminar")
@@ -146,6 +163,54 @@ class FlujosRemotosTest {
         } finally {
             // Incluso si falla una aserción, no deja el registro temporal en MySQL.
             runBlocking { repo.listar().filter { it.titulo == original || it.titulo == editado }.forEach { repo.eliminar(it.id) } }
+        }
+    }
+
+    @Test fun cuatroRolesMuestranSoloLasAccionesPermitidas() = runBlocking {
+        val correo = app.usuarios.usuario.first()!!.correo
+        val admin = InstrumentationRegistry.getArguments().getString("tokenAdministrador")!!
+        val cliente = okhttp3.OkHttpClient.Builder().addInterceptor { cadena ->
+            cadena.proceed(cadena.request().newBuilder().header("Authorization", "Bearer $admin").build())
+        }.build()
+        val api = retrofit2.Retrofit.Builder().baseUrl(app.red.url).client(cliente)
+            .addConverterFactory(retrofit2.converter.gson.GsonConverterFactory.create()).build()
+            .create(com.mastermartini.app.data.remote.CuentaApi::class.java)
+        val id = api.usuarios().body()!!.single { it.correo == correo }.idUsuario
+        for (rol in com.mastermartini.app.domain.model.RolUsuario.entries) {
+            check(api.rol(id, com.mastermartini.app.data.remote.CambioRol(rol.name)).isSuccessful)
+            check(app.usuarios.ingresar(correo,"Martini2026"))
+            ActivityScenario.launch(MainActivity::class.java).use {
+                for ((tipo, nombre) in listOf("Curso" to "Cursos", "Receta" to "Recetas", "Video" to "Videos")) {
+                    compose.onNodeWithTag("nav-home").performClick()
+                    abrirModulo(nombre)
+                    esperar("$nombre · Servidor")
+                    if (rol.puedeEditar(tipo)) compose.onNodeWithText("Crear $tipo").assertExists()
+                    else compose.onNodeWithText("Crear $tipo").assertDoesNotExist()
+                }
+                captura("rol_${rol.name}")
+            }
+        }
+    }
+
+    @Test fun recuperarDesdeLaPantallaCambiaLaClaveReal() {
+        val correo = runBlocking { app.usuarios.usuario.first()!!.correo }
+        val codigo = runBlocking { app.red.cuentas().generar("Martini2026") }
+        app.usuarios.cerrarSesion()
+        ActivityScenario.launch(MainActivity::class.java).use {
+            esperar("Inicia sesión para continuar")
+            pulsar("Olvidé mi contraseña")
+            campo("Correo electrónico",correo)
+            campo("Código personal de recuperación",codigo)
+            campo("Nueva contraseña","MartiniNuevo2026")
+            campo("Repite la nueva contraseña","MartiniNuevo2026")
+            pulsar("Cambiar contraseña")
+            esperar("Contraseña actualizada. Inicia sesión y genera un nuevo código personal.")
+            captura("recuperacion_correcta")
+            pulsar("Volver a iniciar sesión")
+            campo("Correo electrónico",correo)
+            campo("Contraseña","MartiniNuevo2026")
+            pulsar("Iniciar sesión")
+            esperar("Aprende algo rico hoy ✨")
         }
     }
 
@@ -164,6 +229,8 @@ class FlujosRemotosTest {
             campo("Contraseña", "Martini2026")
             campo("Repite la contraseña", "Martini2026")
             pulsar("Crear cuenta")
+            esperar("Cuenta creada · Guarda tu código")
+            pulsar("Ya lo guardé · Continuar")
             esperar("Tus intereses")
             pulsar("Recetas")
             pulsar("Guardar y continuar")
@@ -243,6 +310,13 @@ class FlujosRemotosTest {
             compose.waitUntil(10_000) { vm.estado.value.listo }
             InstrumentationRegistry.getInstrumentation().runOnMainSync { vm.guardarFoto(Uri.fromFile(archivo)) }
             compose.waitUntil(15_000) { !vm.estado.value.cargando && vm.estado.value.foto.isNotBlank() }
+            val primeraFoto = vm.estado.value.foto
+            // Reemplazar comprueba que se elimina la foto anterior y se conserva la nueva.
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { vm.guardarFoto(Uri.fromFile(archivo)) }
+            compose.waitUntil(15_000) {
+                !vm.estado.value.cargando && vm.estado.value.foto != primeraFoto
+            }
+            assertFalse(File(primeraFoto).exists())
             val foto = BitmapFactory.decodeFile(vm.estado.value.foto)
             assertNotNull(foto)
             assertTrue(foto.width <= 1024 && foto.height <= 1024)

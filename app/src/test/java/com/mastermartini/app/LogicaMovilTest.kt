@@ -22,6 +22,9 @@ class LogicaMovilTest {
  @Before fun preparar() {
   Dispatchers.setMain(StandardTestDispatcher())
   app=mock(MasterMartiniApplication::class.java);usuarios=mock(UsuarioRepository::class.java)
+  val red=mock(com.mastermartini.app.data.remote.NetworkModule::class.java)
+  `when`(app.red).thenReturn(red)
+  `when`(red.usuariosRemotos).thenReturn(false)
   contenidos=mock(ContenidoRepository::class.java);favoritos=mock(FavoritoRepository::class.java)
   usuario=MutableStateFlow(persona)
   `when`(app.usuarios).thenReturn(usuarios);`when`(app.contenidos).thenReturn(contenidos);`when`(app.favoritos).thenReturn(favoritos)

@@ -28,7 +28,8 @@ import com.mastermartini.app.ui.viewmodels.LoginViewModel
 fun LoginScreen(
     onNavigateToRegistro: () -> Unit,
     onLoginSuccess: () -> Unit,
-    vm: LoginViewModel = viewModel()
+    vm: LoginViewModel = viewModel(),
+    recuperar: () -> Unit = {},
 ) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     var configurar by remember { mutableStateOf(false) }
@@ -169,6 +170,8 @@ fun LoginScreen(
                 Spacer(Modifier.width(8.dp))
                 Text("Configurar conexión")
             }
+
+            if (usaServidor) TextButton(onClick = recuperar, enabled = !estado.cargando) { Text("Olvidé mi contraseña") }
 
             // 5. Nota al pie informativa
             Text(

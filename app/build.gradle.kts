@@ -25,8 +25,8 @@ android {
         minSdk = 24
         targetSdk = 37
 
-        versionCode = 4
-        versionName = "2.1"
+        versionCode = 7
+        versionName = "2.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -92,6 +92,8 @@ tasks.register<JacocoReport>("coberturaModulos") {
 tasks.withType<Test>().configureEach {
     systemProperty("mastermartini.live", providers.gradleProperty("liveApi").orElse("false").get())
     systemProperty("mastermartini.backendLive", providers.gradleProperty("liveBackend").orElse("false").get())
+    systemProperty("mastermartini.configLocal", rootProject.file("work/mysql-local/credenciales.json").absolutePath)
+    systemProperty("mastermartini.estadoLocal", rootProject.file("work/servidor.json").absolutePath)
 }
 
 // Informe de toda la lógica móvil: ViewModels, repositorios, modelos con comportamiento y utilidades.
@@ -101,7 +103,7 @@ tasks.register<JacocoReport>("coberturaLogica") {
     classDirectories.setFrom(fileTree(layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")) {
         include("**/ui/viewmodels/*ViewModel*.class", "**/data/repository/*.class", "**/utils/*.class",
             "**/domain/model/Contenido*.class", "**/domain/model/Curso*.class",
-            "**/domain/model/Receta*.class", "**/domain/model/Video*.class", "**/data/remote/NetworkModule*.class", "**/data/remote/ContenidoRespuesta*.class")
+            "**/domain/model/Receta*.class", "**/domain/model/Video*.class", "**/domain/model/RolUsuario*.class", "**/data/remote/NetworkModule*.class", "**/data/remote/ContenidoRespuesta*.class")
     })
     sourceDirectories.setFrom(files("src/main/java"))
     executionData.setFrom(layout.buildDirectory.file("outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"))

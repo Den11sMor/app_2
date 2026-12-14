@@ -17,6 +17,8 @@ open class BaseViewModel(application: Application) : AndroidViewModel(applicatio
 }
 
 data class RegistroUiState(
+    val cuentaCreada: Boolean = false,
+    val codigoRecuperacion: String? = null,
     val nombre: String = "",
     val correo: String = "",
     val telefono: String = "",
@@ -31,6 +33,7 @@ data class RegistroUiState(
 class RegistroViewModel(application: Application) : BaseViewModel(application) {
     private val _estado = MutableStateFlow(RegistroUiState())
     val estado = _estado.asStateFlow()
+    fun aceptarCodigo() { _estado.update { it.copy(codigoRecuperacion=null,cuentaCreada=false,exitoso=true) } }
 
     fun cambiar(campo: String, valor: String) {
         _estado.update {
@@ -70,11 +73,17 @@ class RegistroViewModel(application: Application) : BaseViewModel(application) {
                         actual.telefono,
                         actual.clave,
                     )
+                val remoto = error == null && app.red.usuariosRemotos
+                val codigo = if (remoto) try { app.red.cuentas().generar(actual.clave) }
+                    catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { null } else null
                 _estado.update {
                     it.copy(
                         cargando = false,
                         mensaje = error,
-                        exitoso = error == null,
+                        exitoso = error == null && !remoto,
+                        cuentaCreada = remoto,
+                        codigoRecuperacion = codigo,
                         clave = if (error == null) "" else it.clave,
                         repetida = if (error == null) "" else it.repetida,
                     )

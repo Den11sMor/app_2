@@ -13,6 +13,10 @@ class UsuarioRemotoRepository(
     private val api: UsuarioApi,
     private val guardarToken: (String) -> Unit = {},
 ) {
+    var alIngresar: (UsuarioDto) -> Unit = {}
+    var alGuardarPerfil: suspend (String, String) -> Unit = { _, _ -> throw ErrorRemoto("Falta configurar el perfil del servidor") }
+    suspend fun guardarPerfil(nombre: String, telefono: String) = alGuardarPerfil(nombre,telefono)
+
     suspend fun registrar(datos: RegistroRequest): UsuarioDto = ejecutar {
         val respuesta = api.registrarUsuario(datos)
         if (!respuesta.isSuccessful) throw error(respuesta)
@@ -33,6 +37,7 @@ class UsuarioRemotoRepository(
         if (token.isNullOrBlank())
             throw ErrorRemoto("El servidor no entregó un token de sesión válido.")
         guardarToken(token)
+        alIngresar(usuario)
         usuario
     }
 

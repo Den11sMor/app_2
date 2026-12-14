@@ -1,4 +1,4 @@
-param([string]$BaseUrl='http://127.0.0.1:8080',[string]$Token=$env:MM_TOKEN)
+﻿param([string]$BaseUrl='http://127.0.0.1:8080',[string]$Token=$env:MM_TOKEN)
 $ErrorActionPreference='Stop'
 $headers=@{}
 if($Token){$headers['Authorization']='Bearer '+$Token}

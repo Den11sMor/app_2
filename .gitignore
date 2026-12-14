@@ -8,6 +8,7 @@
 /.idea/workspace.xml
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
+/.idea/vcs.xml
 .DS_Store
 /build
 /captures
@@ -26,3 +27,11 @@ signing.properties
 .env
 .env.*
 !.env.example
+
+# Dependencias portatiles y accesos generados, nunca se publican.
+/runtime/
+/ejecutables/
+/ACCESO_ADMIN.txt
+/DIAGNOSTICO.txt
+
+/CONEXION_MYSQL.txt

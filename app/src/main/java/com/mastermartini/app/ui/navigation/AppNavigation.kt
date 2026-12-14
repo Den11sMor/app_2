@@ -25,6 +25,7 @@ import com.mastermartini.app.ui.viewmodels.HomeViewModel
 
 object Routes {
     const val LOGIN = "login"
+    const val RECUPERAR = "recuperar"
     const val REGISTRO = "registro"
     const val INTERESES = "intereses"
     const val EDITAR_INTERESES = "editar_intereses"
@@ -43,7 +44,7 @@ fun AppNavigation(vm: HomeViewModel = viewModel()) {
     val inicio = remember { if (vm.idInicial == 0L) Routes.LOGIN else Routes.HOME }
     val entrada by nav.currentBackStackEntryAsState()
     val ruta = entrada?.destination?.route ?: inicio
-    val mostrarBarra = ruta !in setOf(Routes.LOGIN, Routes.REGISTRO, Routes.INTERESES)
+    val mostrarBarra = ruta !in setOf(Routes.LOGIN, Routes.REGISTRO, Routes.INTERESES, Routes.RECUPERAR)
     val seccion = when {
         ruta == Routes.PERFIL || ruta == Routes.EDITAR_INTERESES -> Routes.PERFIL
         ruta == Routes.FAVORITOS -> Routes.FAVORITOS
@@ -78,8 +79,9 @@ fun AppNavigation(vm: HomeViewModel = viewModel()) {
         popExitTransition = { fadeOut(tween(150)) }
     ) {
         composable(Routes.LOGIN) {
-            LoginScreen({ nav.navigate(Routes.REGISTRO) }, { irAlInicio() })
+            LoginScreen({ nav.navigate(Routes.REGISTRO) }, { irAlInicio() }, recuperar = { nav.navigate(Routes.RECUPERAR) })
         }
+        composable(Routes.RECUPERAR) { com.mastermartini.app.ui.screens.RecuperacionScreen(volver) }
         composable(Routes.REGISTRO) {
             RegistroScreen(onRegistroSuccess = {
                 nav.navigate(Routes.INTERESES) {

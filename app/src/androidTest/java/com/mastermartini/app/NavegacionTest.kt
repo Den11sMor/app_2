@@ -38,7 +38,7 @@ class NavegacionTest {
         }
     }
 
-    @Test fun barraPermaneceEnCatalogosDetallesFormulariosYPerfil() {
+    @Test fun barraPermaneceEnCatalogosDetallesYPerfilSinPermisosDeEscritura() {
         val app = ApplicationProvider.getApplicationContext<MasterMartiniApplication>()
         app.red.guardar(app.red.url, false)
         app.usuarios.cerrarSesion()
@@ -73,7 +73,7 @@ class NavegacionTest {
                 }
                 pulsar("Gestionar contenidos del servidor")
                 barra()
-                pulsar("Crear $tipo")
+                compose.onNodeWithText("Crear $tipo").assertDoesNotExist()
                 barra()
                 // Inicio permite salir también desde el formulario, sin guardar un registro vacío.
             }

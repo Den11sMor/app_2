@@ -3,6 +3,7 @@ package com.mastermartini.app.ui.screens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -71,6 +72,13 @@ fun GestionContenidoScreen(tipo: String, titulo: String, volver: () -> Unit) {
                 },
         )
     val estado by vm.estado.collectAsStateWithLifecycle()
+    val rol by app.red.rol.collectAsStateWithLifecycle()
+    val puedeEditar = rol.puedeEditar(tipo)
+    // Cada vista inicia arriba; editar un campo conserva el desplazamiento del formulario.
+    // Usar un estado nuevo evita forzar otra medición mientras Compose está dibujando.
+    val listaEstado = key(estado.formulario != null, estado.seleccionado?.id) {
+        rememberLazyListState()
+    }
     val atras: () -> Unit = {
         if (estado.formulario != null || estado.seleccionado != null) vm.cerrar() else volver()
     }
@@ -103,11 +111,13 @@ fun GestionContenidoScreen(tipo: String, titulo: String, volver: () -> Unit) {
     ) { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
+            state = listaEstado,
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
                 Text("Conectado a: ${app.red.url}", style = MaterialTheme.typography.labelSmall)
+                Text("Rol: ${rol.etiqueta}${if (puedeEditar) " · Gestión habilitada" else " · Solo consulta"}")
                 Text(
                     "Los cambios de esta sección se guardan en Spring Boot y MySQL.",
                     style = MaterialTheme.typography.bodySmall,
@@ -117,7 +127,7 @@ fun GestionContenidoScreen(tipo: String, titulo: String, volver: () -> Unit) {
                 estado.exito?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
             val formulario = estado.formulario
-            if (formulario != null) {
+            if (formulario != null && puedeEditar) {
                 item {
                     Text(
                         if (estado.seleccionado == null) "Crear $tipo" else "Editar $tipo",
@@ -185,7 +195,7 @@ fun GestionContenidoScreen(tipo: String, titulo: String, volver: () -> Unit) {
                     HorizontalDivider(Modifier.padding(vertical = 16.dp))
                     Text(item.detalle)
                 }
-                item {
+                if (puedeEditar) item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(onClick = vm::editar, enabled = !estado.ocupado) {
                             Icon(Icons.Default.Edit, null)
@@ -203,7 +213,7 @@ fun GestionContenidoScreen(tipo: String, titulo: String, volver: () -> Unit) {
             } else {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(onClick = vm::nuevo, enabled = !estado.ocupado) {
+                        if (puedeEditar) Button(onClick = vm::nuevo, enabled = !estado.ocupado) {
                             Icon(Icons.Default.Add, null)
                             Text("Crear $tipo")
                         }

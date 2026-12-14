@@ -1,34 +1,31 @@
-# Conexión y entrega integrada
+# Conexión y entrega 2.3
 
-## Capas
+Equipo 7: Luis Cid y Denis Morales. Entrega 14/12/2026, 19:00 Chile. Fuentes GitHub: Den11sMor/app_2 y Den11sMor/backend_app. GitHub conserva el código; los servicios se deben iniciar.
 
-Android consume Spring Boot con Retrofit. Spring Boot valida, autentica con JWT y utiliza JPA para llegar a MySQL. Room conserva datos de práctica en el teléfono. GitHub conserva el código y no mantiene el servidor en ejecución.
+## Flujo de datos
 
-## Carpetas y herramientas
+Android usa Retrofit para llamar a Spring Boot, que valida, aplica JWT y roles y guarda con JPA en MySQL. Room conserva los datos locales del dispositivo. La pauta llama almacenamiento externo a la base de datos de los microservicios; esta separación no exige expresamente alojamiento en internet.
 
-Clonar `app_2` y `backend_app` como carpetas hermanas. Android requiere JDK 17; backend_app conserva Java 21 y Spring Boot 4.2 del compañero. En este equipo se usó el JBR 25 de Android Studio para ejecutar y compilar el backend a Java 21, y JDK 17 para Gradle.
+## Ejecutar en Windows
 
-Desde Android ejecutar Preparar-MySQL-Local.ps1, Iniciar-Backend.ps1 y Probar-Servidor.ps1. Estos scripts están en `tools/`. Si el backend está en otra carpeta, indicar `-BackendPath`. La instancia MySQL de pruebas escucha solo en loopback, puerto 3307; no se modifican bases de otros proyectos.
+Extraer app_2, backend_app y ejecutables como carpetas hermanas. Tener Android Studio, SDK 37, Build Tools 36.0.0 y MySQL Server 8.4. Android usa Java 17; backend Java 21 o superior. Ejecutar INICIAR_EXAMEN.cmd. El arranque detecta herramientas, prepara una base propia en 3317 y espera Spring Boot en 8080. Mantiene la base antigua de 3307.
 
-Credenciales MySQL y JWT: archivo privado de configuración en `work/mysql-local/credenciales.json`. El script puede conservar un directorio de datos ya preparado. No subir esa carpeta a Git. El backend genera las tablas de `master_martini` desde las entidades integradas; el SQL sin datos está en el repositorio backend.
+Esperar Backend LISTO y las quince operaciones CRUD en OK. Para detener esta copia: desde app_2, `./tools/Detener-Examen.ps1 -ConMySql`. Conserva sus datos y verifica el proceso antes de detenerlo.
 
-`Probar-Servidor.ps1` crea una cuenta de prueba, obtiene el JWT, carga ejemplos y prueba el CRUD. Sus credenciales se guardan en `work/pruebas/cuenta-demo.json`. No hay una cuenta pública predeterminada del sistema.
+Para Android usar un dispositivo autorizado, `./tools/Conectar-Android.ps1`, mantener USB y servicios activos. El script usa adb reverse; URL de la app http://127.0.0.1:8080/. Si hay varios dispositivos, indicar -Serial; no elegir uno al azar. En Android Studio abrir app_2 y esperar Sync; no abrir solo app o src.
 
-## Android autorizado
+## Cuentas de demostración
 
-1. Instalar el APK firmado Master Martini API. Se instala junto a la versión anterior.
-2. Para usar el computador como servidor por USB, activar y autorizar Depuración USB y ejecutar Conectar-Android.ps1.
-3. URL: `http://127.0.0.1:8080/`. En emulador: `http://10.0.2.2:8080/`.
-4. Registrar una cuenta con Cuentas en servidor activado; Android obtiene el JWT al terminar el registro. También se puede iniciar sesión con una cuenta remota existente.
-5. Abrir un módulo y pulsar Gestionar contenidos del servidor. Mantener cable y servidor activos.
-6. Al cerrar sesión se borra el token. Si vence, volver a iniciar sesión.
+El registro público crea un Estudiante. El arranque prepara cuatro cuentas ficticias privadas. Desde app_2, usar `./tools/Copiar-Cuenta.ps1 -Rol ADMINISTRADOR -Campo correo` y después -Campo password; pegar cada dato en su campo. No imprimir ni publicar la configuración. Instructor escribe cursos y videos; Editor escribe recetas; Estudiante solo consulta. Administrador escribe todo y gestiona roles.
 
-Se detuvo la instalación en el teléfono del trabajo al plantearse esa restricción. Las pruebas manuales en un Android autorizado siguen pendientes.
+MySQL y JWT se configuran en work/mysql-local/credenciales.json; las cuentas ficticias en work/pruebas. Se generan en cada copia y están excluidas de Git y del ZIP público. No copiar bases ni contraseñas de otra instalación.
 
-## Servidor remoto
+## Alojar los servicios, opción adicional
 
-Falta aprovisionar alojamiento y MySQL remota. En el alojamiento configurar DB_URL con TLS, DB_USERNAME, DB_PASSWORD, JWT_SECRET privado, SERVER_ADDRESS=0.0.0.0 y PORT. Servir la API con HTTPS. Android usa esa URL desde Configurar conexión; nunca recibe las credenciales de la base. Repetir Probar-Servidor.ps1 con la URL del alojamiento para acreditar esa conexión remota.
+Si se quiere acceder sin depender del PC, alojar Spring Boot con HTTPS y configurar una base MySQL alcanzable con TLS. Variables: DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET privado y SERVER_ADDRESS/PORT del alojamiento. APP_ADMIN_EMAIL y APP_ADMIN_PASSWORD aprovisionan la primera cuenta de administración. Nunca incluir secretos en Git ni en Android. El archivo .env.example no se carga automáticamente; es una plantilla del entorno.
+
+La configuración admite ese despliegue, pero no se verificó un servicio alojado en esta revisión. La prueba comprobada utiliza MySQL real del PC y API externa TheMealDB real.
 
 ## Firma
 
-`signing.properties` configura el JKS y sus contraseñas fuera de Git. La plantilla pública no contiene secretos. Guardar una copia privada de la misma clave para futuras actualizaciones. Generar con `./gradlew.bat :app:assembleRelease`. El APK se encuentra en `app/build/outputs/apk/release/app-release.apk`.
+El APK final está en ejecutables/MasterMartini-API-2.3-release.apk, o al compilar en app/build/outputs/apk/release/app-release.apk. signing.properties configura el JKS original y sus contraseñas fuera de Git. Debug no requiere esa llave; actualizar Release exige conservar la misma. No publicar el JKS ni las contraseñas.

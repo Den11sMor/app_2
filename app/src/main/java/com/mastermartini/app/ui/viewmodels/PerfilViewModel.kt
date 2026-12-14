@@ -37,6 +37,9 @@ class PerfilViewModel(application: Application) : BaseViewModel(application) {
 
     fun nombre(valor: String) { _estado.update { it.copy(nombre = valor, errorNombre = null, aviso = null) } }
     fun telefono(valor: String) { _estado.update { it.copy(telefono = valor, errorTelefono = null, aviso = null) } }
+    fun permisoCamaraDenegado() {
+        _estado.update { it.copy(mensaje = "No autorizaste la cámara. Puedes usar Galería o habilitar Cámara en Ajustes > Aplicaciones > Master Martini > Permisos.") }
+    }
     fun errorFoto() { _estado.update { it.copy(mensaje = "No se pudo abrir la cámara o el selector de fotos") } }
 
     fun guardar() {
@@ -61,6 +64,8 @@ class PerfilViewModel(application: Application) : BaseViewModel(application) {
     // Copia y reduce la foto elegida; no depende de permisos permanentes a la galería.
     fun guardarFoto(uri: Uri) {
         if (_estado.value.cargando) return
+        // Capturar la foto anterior antes de escribir: Room puede publicar la nueva durante el guardado.
+        val fotoAnterior = _estado.value.foto
         _estado.update { it.copy(cargando = true, mensaje = null, aviso = null) }
         viewModelScope.launch {
             try {
@@ -79,10 +84,10 @@ class PerfilViewModel(application: Application) : BaseViewModel(application) {
                     try {
                         destino.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it)) }
                         app.usuarios.guardarFoto(destino.absolutePath)
-                        val anterior = _estado.value.foto
-                        if (anterior.isNotBlank()) {
-                            val archivo = File(anterior)
-                            if (archivo.parentFile?.canonicalPath == carpeta.canonicalPath) archivo.delete()
+                        if (fotoAnterior.isNotBlank()) {
+                            val archivo = File(fotoAnterior)
+                            if (archivo.absolutePath != destino.absolutePath &&
+                                archivo.parentFile?.canonicalPath == carpeta.canonicalPath) archivo.delete()
                         }
                         destino.absolutePath
                     } catch (e: Exception) {

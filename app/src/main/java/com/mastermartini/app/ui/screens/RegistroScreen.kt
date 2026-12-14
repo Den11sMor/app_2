@@ -31,6 +31,22 @@ fun RegistroScreen(
     vm: RegistroViewModel = viewModel()
 ) {
     val estado by vm.estado.collectAsStateWithLifecycle()
+    val portapapeles = androidx.compose.ui.platform.LocalClipboardManager.current
+    if (estado.cuentaCreada) AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Cuenta creada · Guarda tu código") },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Tu cuenta es de estudiante. Un administrador puede asignarte otro rol.")
+            estado.codigoRecuperacion?.let { codigo ->
+                Text("Copia este código y guárdalo fuera de la app. Permite recuperar tu contraseña y solo se muestra ahora.")
+                androidx.compose.foundation.text.selection.SelectionContainer {
+                    Text(codigo.chunked(8).joinToString("-"))
+                }
+                TextButton(onClick = { portapapeles.setText(androidx.compose.ui.text.AnnotatedString(codigo.chunked(8).joinToString("-"))) }) { Text("Copiar código") }
+            } ?: Text("No se pudo generar el código. Tu cuenta ya está creada: entra a Mi perfil para generarlo antes de olvidar tu contraseña.")
+        } },
+        confirmButton = { TextButton(onClick = vm::aceptarCodigo) { Text("Ya lo guardé · Continuar") } },
+    )
 
     // Navega cuando el registro finaliza con éxito
     LaunchedEffect(estado.exitoso) {

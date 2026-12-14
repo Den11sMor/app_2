@@ -12,6 +12,7 @@ data class UsuarioDto(
     val correo: String = "",
     val telefono: String? = null,
     val foto: String? = null,
+    val rol: String? = null,
 )
 
 // DTO para recibir la respuesta del inicio de sesión desde Spring Boot (incluye el token JWT).

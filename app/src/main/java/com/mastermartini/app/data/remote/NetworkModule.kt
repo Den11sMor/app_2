@@ -1,6 +1,7 @@
 package com.mastermartini.app.data.remote
 
 import android.content.Context
+import kotlinx.coroutines.flow.asStateFlow
 import com.mastermartini.app.data.repository.*
 import com.mastermartini.app.utils.ValidacionesContenido
 import java.util.concurrent.TimeUnit
@@ -11,6 +12,14 @@ import retrofit2.converter.gson.GsonConverterFactory
 // Una configuración de red compartida, separada de Room y de las pantallas.
 class NetworkModule(context: Context) {
     private val preferencias = context.getSharedPreferences("servidor", Context.MODE_PRIVATE)
+    private val _rol = kotlinx.coroutines.flow.MutableStateFlow(com.mastermartini.app.domain.model.RolUsuario.desde(preferencias.getString("rol", null)))
+    val rol = _rol.asStateFlow()
+    fun guardarRol(valor: String?) {
+        _rol.value = com.mastermartini.app.domain.model.RolUsuario.desde(valor)
+        preferencias.edit().putString("rol", _rol.value.name).apply()
+    }
+    fun cuentas() = CuentaRepository(retrofit(url, true).create(CuentaApi::class.java)) { guardarRol(it.rol) }
+
     val url: String
         get() = preferencias.getString("url", "http://127.0.0.1:8080/")!!
 
@@ -23,6 +32,7 @@ class NetworkModule(context: Context) {
 
     fun cerrarSesion() {
         preferencias.edit().remove("token").apply()
+        guardarRol(null)
     }
 
     fun guardar(url: String, usuariosRemotos: Boolean = this.usuariosRemotos) {
@@ -49,7 +59,7 @@ class NetworkModule(context: Context) {
                     val ruta = chain.request().url.encodedPath
                     val publica =
                         ruta.endsWith("/api/usuarios/login") ||
-                            ruta.endsWith("/api/usuarios/registro")
+                            ruta.endsWith("/api/usuarios/registro") || ruta.endsWith("/api/usuarios/recuperar")
                     if (autenticar && !publica) {
                         val token = preferencias.getString("token", "").orEmpty()
                         if (token.isNotBlank()) solicitud.header("Authorization", "Bearer $token")
@@ -81,7 +91,10 @@ class NetworkModule(context: Context) {
             retrofit(url, true)
                 .create(com.mastermartini.app.data.remote.api.UsuarioApi::class.java),
             ::guardarToken,
-        )
+        ).apply {
+            alIngresar = { guardarRol(it.rol) }
+            alGuardarPerfil = { nombre, telefono -> cuentas().guardarPerfil(nombre,telefono); Unit }
+        }
 
     // TheMealDB usa otro host y nunca recibe el token de sesión del backend del equipo.
     fun recetasExternas() =

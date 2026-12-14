@@ -114,6 +114,7 @@ class UsuarioRepository(
                         )
                     } else {
                         dao.actualizarCredenciales(local.id, hash, sal)
+                        dao.actualizarPerfil(local.id, usuarioServidor.nombre, usuarioServidor.telefono.orEmpty())
                         local.id
                     }
                 guardarSesion(idLocal)
@@ -131,6 +132,10 @@ class UsuarioRepository(
     suspend fun guardarPerfil(nombre: String, telefono: String) =
         withContext(Dispatchers.IO) {
             check(idActual != 0L)
+            if (usarRemoto()) {
+                val servicio = remoto?.invoke() ?: throw ErrorRemoto("Falta configurar el servidor")
+                servicio.guardarPerfil(nombre.trim(), telefono.trim())
+            }
             dao.actualizarPerfil(idActual, nombre.trim(), telefono.trim())
         }
 

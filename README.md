@@ -1,89 +1,67 @@
-# Master Martini — Android
+# Master Martini 2.4
 
-Aplicación académica Kotlin/Compose con cursos, recetas, videos, perfil y favoritos. Los tres módulos de contenidos tienen formularios CRUD conectados con Retrofit al backend Spring Boot del equipo. TheMealDB aporta recetas reales de una API externa.
+**Equipo 7: Luis Cid y Denis Morales.** Aplicación Android en Kotlin y Jetpack Compose, con backend Spring Boot y base MySQL. Entrega del examen: 14/12/2026, 19:00 (Chile).
 
-## Repositorios del equipo
+## Repositorios y entrega
 
-- Android: https://github.com/Den11sMor/app_2 — rama individual `Luis-modulos-remotos`.
-- Backend: https://github.com/Den11sMor/backend_app — integración individual `Luis-modulos-contenidos`.
+- Android: https://github.com/Den11sMor/app_2
+- Backend: https://github.com/Den11sMor/backend_app
+- [Descargar APK firmado 2.4](app/release/MasterMartini-API-2.4-release.apk).
+- [Instrucciones del profesor](docs/INSTRUCCIONES_PROFESOR.pdf) y [guía de pruebas](docs/GUIA_USUARIO.pdf).
 
-El backend provisional que se preparó antes de recibir el repositorio del compañero se integró en `backend_app`. Se mantiene **un solo servidor, una configuración de base y una configuración de red Android**. Los commits anteriores se conservan en el historial.
+Los PDF describen el ZIP completo entregado en AVA, que incluye Java, MySQL y el JAR. **Download ZIP de este repositorio contiene fuentes y APK; no incluye esas dependencias ni el backend.** Para ejecutar esa descarga seguir el apartado siguiente. GitHub no mantiene encendidos Spring Boot ni MySQL.
 
-## Ejecución local
+## Ejecutar desde GitHub en Windows
 
-Clonar ambos repositorios como carpetas hermanas `app_2` y `backend_app`. Android usa JDK 17 y SDK 37; el backend conserva Java 21 y Spring Boot 4.2 del compañero. Requiere MySQL 8.4.
+1. Descargar o clonar ambos repositorios en carpetas hermanas llamadas `app_2` y `backend_app`. Extraer completamente; no ejecutar dentro del ZIP. Abrir en Android Studio **app_2**, la carpeta con `settings.gradle.kts`.
+2. Instalar Android Studio compatible con AGP 9.3.3/Gradle 9.5.0, Android SDK 37, Build Tools 36.0.0 y Platform Tools. Para Gradle se probó JDK 17. El backend requiere un **JDK 21 o superior** para compilar las fuentes. Instalar MySQL Server 8.4; HeidiSQL y Workbench son clientes y no bastan. La primera compilación requiere internet, espacio libre y licencias del SDK aceptadas.
+3. En `app_2`, ejecutar **INICIAR.cmd**. Detecta las instalaciones, crea una base privada, compila el backend con Maven si falta el JAR y espera su disponibilidad. Si MySQL está en otra ruta, abrir PowerShell aquí y ejecutar `$env:MYSQL_BIN='C:/ruta/mysql/bin'` antes de `./INICIAR.cmd`.
+4. Esperar que cursos, recetas y videos indiquen **OK**. Se abre `ACCESO_ADMIN.txt`: contiene el correo y contraseña de administrador creados para ese PC. **VER_ADMIN.cmd** vuelve a mostrarlo. No existe una contraseña universal ni es necesario editar archivos fuente para entrar.
+5. Encender un solo emulador o conectar un teléfono autorizado por USB con depuración. Ejecutar **CONECTAR_APP.cmd**: instala el APK firmado y conecta el dispositivo al servidor. Mantener el USB y los servicios activos. El nombre del APK instalado es **Master Martini API**.
+6. Para ejecutar fuentes con el botón Run, usar antes **CONECTAR_CODIGO.cmd** y seleccionar el Android iniciado. Debug se puede compilar sin el JKS privado.
+7. Para terminar, **DETENER.cmd** detiene únicamente los servicios de esta carpeta, conservando sus datos.
 
-Desde la raíz de Android:
+Estos botones usan MySQL `127.0.0.1:13317` y backend `127.0.0.1:18080`. En Android se configura `http://127.0.0.1:8080/`: ADB redirige ese puerto al 18080 del PC. **INICIAR_EXAMEN.cmd** es el arranque por terminal con parámetros y puertos predeterminados antiguos; para esta guía usar **INICIAR.cmd**. `GET http://127.0.0.1:18080/api/estado` comprueba la conexión MySQL real. Si falta algo se informa; no continuar como si el inicio hubiera finalizado.
 
-```powershell
-./tools/Preparar-MySQL-Local.ps1 -MySqlBin 'C:/laragon/bin/mysql/mysql-8.4.3-winx64/bin'
-./tools/Iniciar-Backend.ps1
-# Esperar Started en work/backend/servidor.log.
-./tools/Probar-Servidor.ps1
-```
+## Funcionalidades y arquitectura
 
-Si las carpetas tienen otros nombres, pasar `-BackendPath 'C:/ruta/backend_app'` a `Iniciar-Backend.ps1`. El script utiliza JDK 21 o superior; también puede usar el JBR de Android Studio si está instalado. Las credenciales y la clave JWT se generan y guardan en `work/`, excluido de Git.
+- Cursos, recetas y videos: consultar, crear, editar y eliminar contenidos del servidor, con validación por campo.
+- Registro, login JWT, perfil, favoritos y persistencia local Room. MVVM con StateFlow separa pantalla, estado y repositorios. Retrofit comunica Android con Spring Boot; JPA persiste en MySQL.
+- Recuperación con código personal de un uso, mostrado al registrarse y regenerable verificando contraseña. El servidor guarda solo su hash. El usuario debe conservarlo; no se simula un correo enviado. Cinco errores bloquean la recuperación durante quince minutos; cambiar contraseña invalida sesiones anteriores.
+- Cuatro roles: Administrador gestiona todos los contenidos y roles; Instructor cursos/videos; Editor recetas; Estudiante consulta. La UI y Spring Security comprueban permisos. El registro público siempre crea Estudiante: para probar escritura usar el Admin generado.
+- TheMealDB: búsqueda y detalle de recetas externas, con cliente separado que no envía el JWT propio. Requiere internet; el contenido original está en inglés.
+- Cámara con permiso al usarla, selector de galería y exportación del código personal con selector de archivos. Denegar o cancelar conserva la app operativa. No se solicita acceso general a todo el almacenamiento.
+- Barra de navegación persistente, estados de carga y errores, temporizador y reproducción de videos.
 
-`Probar-Servidor.ps1` registra una cuenta de prueba, inicia sesión, carga ejemplos y comprueba las cinco operaciones CRUD de los tres módulos. La cuenta queda en `work/pruebas/cuenta-demo.json`; no publicar ese archivo.
+## Endpoints
 
-## Probar Android
+| Servicio | Métodos y rutas |
+|---|---|
+| CRUD propio | GET/POST `/api/cursos`, `/api/recetas`, `/api/videos`; GET/PUT/DELETE de cada ruta con `/{id}` |
+| Usuarios | POST `/api/usuarios/registro`, POST `/api/usuarios/login`; GET/PUT `/api/usuarios/me` |
+| Roles | GET `/api/usuarios`, PUT `/api/usuarios/{id}/rol` (Administrador) |
+| Recuperación | POST `/api/usuarios/recuperacion-codigo`, POST `/api/usuarios/recuperar` |
+| Disponibilidad | GET `/api/estado` (200 con base disponible; 503 si falla) |
+| TheMealDB | `https://www.themealdb.com/api/json/v1/1/search.php?s=...` y `lookup.php?i=...` |
 
-1. Abrir el proyecto en Android Studio o instalar el APK firmado **Master Martini API**, versión 2.1.
-2. Con el backend activo, registrar una cuenta. El registro remoto inicia sesión automáticamente y obtiene un JWT.
-3. Abrir Recetas, Videos o Cursos → **Gestionar contenidos del servidor**. Crear, consultar, editar, actualizar el listado y eliminar con confirmación.
-4. Recetas → **Explorar recetas reales · TheMealDB** → buscar `cake`, `chocolate` o `pasta` y abrir una preparación.
-5. El catálogo local original sigue disponible para practicar. Desde el login, **Configurar conexión** permite elegir cuentas locales en vez de cuentas del servidor.
+La configuración Retrofit está en `data/remote/NetworkModule.kt`. [Roles, recuperación y permisos](docs/ROLES_RECUPERACION_PERMISOS.md). MySQL es la base del backend, separada del almacenamiento Room del teléfono. VER_MYSQL.cmd muestra los datos privados para visualizar las tablas en HeidiSQL o Workbench; no publicarlos.
 
-La versión 2.1 comparte la barra Inicio / Mis favoritos / Mi perfil en todas las pantallas de la sesión, incluidos detalles y formularios. No se muestra antes de iniciar sesión ni durante la selección inicial de intereses. La validación de correo acepta guion bajo, guion y +, manteniendo los controles de formato.
+## Pruebas
 
-Se incorporaron también los ocho archivos de pruebas añadidos por el compañero en `main` (commit `3a5fedb`), conservando su contenido y usando MockK junto a las pruebas de integración existentes.
-
-Para un Android autorizado conectado por USB, activar Depuración USB, aceptar la conexión y ejecutar `./tools/Conectar-Android.ps1`. La URL local es `http://127.0.0.1:8080/`; el script establece `adb reverse`. En emulador usar `http://10.0.2.2:8080/` desde Configurar conexión. Mantener servidor y cable activos durante la demostración.
-
-La variante Release usa `com.mastermartini.app.integracion`, por lo que conserva instalada la versión anterior. Las cuentas y datos de cada instalación son independientes.
-
-## Arquitectura
-
-**Compose → ViewModel/StateFlow → Repository → Retrofit → Controller → Service → JPA → MySQL**.
-
-- `NetworkModule`: URL compartida y envío del JWT al backend propio; TheMealDB no recibe ese token.
-- `CursosViewModel`, `RecetasViewModel`, `VideosViewModel`: reutilizan `ModuloViewModel` con su repositorio.
-- `ValidacionesContenido`: reglas comunes y errores por campo antes de enviar el formulario.
-- `ModuloScreen`: catálogo, formulario, consulta, edición y confirmación de eliminación.
-- Room conserva la sesión y el catálogo/favoritos locales. Los ID locales no se sustituyen por los ID del servidor.
-- El backend usa `Contenido` como entidad base y herencia `JOINED` para Curso, Receta y Video; comparten el catálogo que utilizan sus favoritos.
-
-## Base de datos y seguridad
-
-La base local integrada es **master_martini**: `usuarios`, `intereses`, `usuario_intereses`, `contenidos`, `favoritos`, `cursos`, `recetas` y `videos`. El SQL sin datos está en `database/estructura-master-martini.sql` del repositorio backend.
-
-Las contraseñas remotas se guardan con BCrypt. El login entrega un JWT que protege las operaciones del servidor. Android no imprime cuerpos de autenticación ni recibe contraseñas de MySQL. El teléfono se comunica por HTTP con Spring Boot, nunca por SQL directo. HTTPS se exige para hosts remotos; HTTP se limita a loopback y emulador.
-
-Las cuentas locales de práctica usan PBKDF2 con sal. Perfil, foto, intereses seleccionados y favoritos de ese catálogo conservan la persistencia Room del proyecto original. El backend tiene sus propios endpoints de intereses/favoritos, probados por separado; la UI anterior no se presenta como sincronizada remotamente.
-
-## Pruebas y firma
+Con INICIAR.cmd completado, desde Android:
 
 ```powershell
-./gradlew.bat :app:assembleRelease :app:coberturaModulos :app:lintDebug -PliveApi=true -PliveBackend=true
-# En backend_app con JDK 21 o superior:
-./mvnw.cmd verify
+./gradlew.bat :app:testDebugUnitTest :app:coberturaLogica -PliveApi=true -PliveBackend=true
 ```
 
-`liveApi` consulta TheMealDB real y `liveBackend` prueba registro/login y CRUD mediante Retrofit contra Spring Boot/MySQL local. Sin esos parámetros, esas pruebas de red se omiten para que la suite cotidiana no dependa de servicios activos.
+Desde backend_app, con JDK 21 o superior: `./mvnw.cmd verify`. Sin los flags live, las dos pruebas HTTP opcionales de Android se omiten expresamente. [Resultados y alcance](docs/RESULTADOS_ENTREGA_2_4.md).
 
-El backend verifica **80 % de cobertura global de líneas** con JaCoCo. Android mide toda la lógica móvil con `:app:coberturaLogica`: 87,16 % de líneas (713/818), incluyendo ViewModels, repositorios, utilidades, modelos con comportamiento y configuración de red. Se excluyen las vistas Compose y el código generado. El informe acotado de módulos remotos se conserva por separado. Resultados y alcance: [PRUEBAS_ENTREGA.md](docs/PRUEBAS_ENTREGA.md).
+## APK y firma
 
-La firma Release se toma de `signing.properties`, excluido de Git; usar `signing.properties.example` como plantilla. No publicar JKS ni contraseñas. El APK queda en `app/build/outputs/apk/release/app-release.apk`.
+APK firmado actual: **app/release/MasterMartini-API-2.4-release.apk**, versión 2.4, código 7, paquete `com.mastermartini.app.integracion`. Compilado con Gradle/Android SDK y firma v2 verificada. Certificado SHA-256: `21445e3cb59acd6ea1fb8f06717956614691d9cf747ac8bca5ec6f2dfd0202b9`.
 
-## Documentación y pendientes
+El almacén original se llama **mastermartini-release.jks**, alias **mastermartini**. Su ubicación privada la indica `storeFile` en **signing.properties** del equipo responsable; está excluido de Git. `signing.properties.example` explica storeFile, storePassword, keyAlias y keyPassword. Las contraseñas y el JKS no se publican. Para generar una actualización Release se necesita la misma llave privada y `./gradlew.bat :app:assembleRelease`, o Build > Generate Signed App Bundle or APK > APK > Choose existing > Release. Resultado: `app/build/outputs/apk/release/app-release.apk`. [Detalles de firma](docs/FIRMA_APK_EXAMEN.md).
 
-- [Endpoints de contenidos](docs/API_CONTENIDOS.md).
-- [API externa](docs/API_EXTERNA.md).
-- [Conexión y entrega](docs/CONEXION_Y_ENTREGA.md).
-- [Guía para la defensa](docs/GUIA_LUIS.md).
-- [Integración del equipo](docs/REVISION_COMPANERO.md).
-- [Tareas para el tablero](docs/TAREAS_LUIS.csv).
+## Colaboración y entrega
 
-Falta aprovisionar alojamiento HTTPS y MySQL remota: la configuración está preparada, pero GitHub no ejecuta el backend por sí solo. No se creó un tablero Trello sin acceso; el CSV registra las tareas preparadas. Las pruebas manuales de pantalla, cámara y reproducción requieren un Android autorizado; no se instaló nada en el teléfono del trabajo presentado por el usuario.
-
-- [Mejoras y resultados de la versión 2.1](docs/MEJORAS_2_1.md).
+El historial conserva los aportes de ambos integrantes; no se reescribe ni se atribuye trabajo a otra persona. Trello fue dispensado por el profesor según la confirmación del equipo. AVA requiere una entrega grupal y el formulario individual de **cada estudiante** con nombre, equipo 7 y Master Martini. Presentación y defensa se entregan en su apartado correspondiente. No realizar cambios de GitHub después del cierre.
